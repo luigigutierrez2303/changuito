@@ -35,7 +35,14 @@ export function historyNote(best, previous) {
   return `📊 ${diff}% más caro que el mínimo de 30 días (${ref}).`;
 }
 
-export function resultsMessage({ title, offers, errors, note = '', at }) {
+/** La opción por la que se paga menos en total (puede no ser la mejor por unidad) */
+function cheapestLine(offers) {
+  const min = offers.reduce((a, b) => (b.price < a.price ? b : a));
+  return `💰 <b>Menos plata en total: ${ars(min.price)}</b> en ${esc(min.store)} — <a href="${esc(min.url)}">${esc(cut(min.title, 60))}</a>`;
+}
+
+/** offers: todos los resultados ya ordenados; se muestran los primeros "top" */
+export function resultsMessage({ title, offers, errors, note = '', at, top = offers.length }) {
   const time = new Date(at).toLocaleTimeString('es-AR', {
     timeZone: 'America/Argentina/Buenos_Aires',
     hour: '2-digit',
@@ -44,7 +51,8 @@ export function resultsMessage({ title, offers, errors, note = '', at }) {
   });
   const parts = [`🛒 <b>${esc(title)}</b>`];
   if (note) parts.push(note);
-  parts.push(offers.length ? offers.map(offerBlock).join('\n\n') : 'No encontré resultados que coincidan.');
+  if (offers.length > 1) parts.push(cheapestLine(offers));
+  parts.push(offers.length ? offers.slice(0, top).map(offerBlock).join('\n\n') : 'No encontré resultados que coincidan.');
 
   const foot = [];
   if (errors.length) foot.push(`⚠️ Sin respuesta: ${esc(errors.map((e) => e.store).join(', '))}`);

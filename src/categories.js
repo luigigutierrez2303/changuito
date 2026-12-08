@@ -58,6 +58,15 @@ export const CATEGORIES = [
     exclude: /mascota|perro/,
     unit: '100 ml',
   },
+  {
+    key: 'aveno',
+    label: '🌾 Crema Aveno',
+    aliases: /^((crema|emulsion) )?(hidratante )?(aveno|aveeno)( hidratante)?$|^(crema|emulsion) (aveno|aveeno)( \w+)?$/,
+    queries: ['crema aveno', 'emulsion aveno', 'aveno hidratante'],
+    must: [/\bavee?no\b/, /crema|emulsion/, /hidrat|humect/],
+    exclude: /facial|solar|\bfps\b|\bkit\b|limpi|capilar|shampoo|acondicionador|jabon/,
+    unit: '100 ml',
+  },
 ];
 
 /** Categoría que corresponde a lo que escribió el usuario, si hay una */

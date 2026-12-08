@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAlerts } from '../src/alerts.js';
 import { findCategory, rankCategory } from '../src/categories.js';
+import { resultsMessage } from '../src/format.js';
 import { createBot } from '../src/bot.js';
 import { createHistory } from '../src/history.js';
 import { createSearcher } from '../src/search.js';
@@ -160,4 +161,20 @@ test('categorías de bebé: filtran ruido y comparan cada 100 ml', () => {
   assert.deepEqual(r.map((o) => o.url), ['0', '1']);
   assert.equal(r[0].perUnit, 6000);
   assert.equal(rankFree([{ title: 'Hidrorepelente 20 L', price: 1, url: 'x' }], 'repelente').length, 0);
+});
+
+test('crema Aveno y línea del más barato en total, aunque no entre en el top', () => {
+  const aveno = findCategory('crema aveno hidratante');
+  assert.equal(aveno.key, 'aveno');
+  const offers = [
+    'Emulsión Corporal Aveno Hidratante x 400 ml',
+    'Crema Emulsión Humectante Aveno x 250ml',
+    'Crema Aveno Hidratante Facial x 50 g',
+    'Kit Aveno Emulsión Hidratante x 250 ml',
+  ].map((title, i) => ({ title, store: 'T', price: [40000, 30000, 100, 100][i], url: String(i) }));
+  const ranked = rankCategory(offers, aveno);
+  assert.deepEqual(ranked.map((o) => o.url), ['0', '1']);
+  const msg = resultsMessage({ title: 'x', offers: ranked, top: 1, errors: [], at: 0 });
+  assert.match(msg, /Menos plata en total: \$\s30\.000/);
+  assert.ok(!msg.includes('🥈'));
 });

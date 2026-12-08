@@ -125,7 +125,8 @@ export function createBot({ env, sources, history, alerts, botConfig }) {
       return {
         text: resultsMessage({
           title: `Pañales talle ${size}${units ? ` x${units}` : ''}`,
-          offers: ranked.slice(0, Number(TOP)),
+          offers: ranked,
+          top: Number(TOP),
           errors,
           note,
           at,
@@ -182,9 +183,9 @@ export function createBot({ env, sources, history, alerts, botConfig }) {
   async function categorySearch(ctx, category) {
     await reply(ctx, `🔎 Buscando ${category.label} en ${sources.length} tiendas...`, async () => {
       const { offers, errors, at } = await search(category.queries);
-      const ranked = rankCategory(offers, category).slice(0, Number(TOP));
+      const ranked = rankCategory(offers, category);
       return {
-        text: resultsMessage({ title: category.label, offers: ranked, errors, at, note: WARNINGS[category.key] }),
+        text: resultsMessage({ title: category.label, offers: ranked, top: Number(TOP), errors, at, note: WARNINGS[category.key] }),
         keyboard: categoryKeyboard(),
       };
     });
@@ -205,8 +206,8 @@ export function createBot({ env, sources, history, alerts, botConfig }) {
     if (category) return categorySearch(ctx, category);
     await reply(ctx, `🔎 Buscando "${query}" en ${sources.length} tiendas...`, async () => {
       const { offers, errors, at } = await search([query]);
-      const ranked = rankFree(offers, query).slice(0, Number(TOP));
-      return { text: resultsMessage({ title: query, offers: ranked, errors, at }) };
+      const ranked = rankFree(offers, query);
+      return { text: resultsMessage({ title: query, offers: ranked, top: Number(TOP), errors, at }) };
     });
   });
 
