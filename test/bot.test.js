@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createAlerts } from '../src/alerts.js';
+import { findCategory, rankCategory } from '../src/categories.js';
 import { createBot } from '../src/bot.js';
 import { createHistory } from '../src/history.js';
 import { createSearcher } from '../src/search.js';
@@ -73,6 +75,7 @@ test('el bot responde comandos y botones (Telegram simulado)', async (t) => {
     env: { TELEGRAM_TOKEN: '1:test', ALLOWED_CHAT_IDS: '-5' },
     sources,
     history: createHistory(tmpHistory(t)),
+    alerts: createAlerts(tmpHistory(t)),
     botConfig: { botInfo: { id: 1, is_bot: true, first_name: 'T', username: 'testbot' } },
   });
   const sent = [];
@@ -102,4 +105,59 @@ test('el bot responde comandos y botones (Telegram simulado)', async (t) => {
   assert.match(sent.at(-1).text, /hoy[\s\S]*\/u/);
   await command('/buscar pampers');
   assert.match(sent.at(-1).text, /Pampers Deluxe/);
+});
+
+test('registro diario y alerta: avisa una vez y vuelve a avisar solo si baja más', async (t) => {
+  let price = 30000;
+  const history = createHistory(tmpHistory(t));
+  const file = tmpHistory(t);
+  const alerts = createAlerts(file);
+  alerts.set('-5', 'G', 550);
+  const make = () => {
+    const bot = createBot({
+      env: { TELEGRAM_TOKEN: '1:test', ALLOWED_CHAT_IDS: '-5' },
+      sources: [{ name: 'T', search: async () => [{ store: 'T', title: 'Pampers Deluxe G x 50 un', price, url: 'u' }] }],
+      history,
+      alerts,
+    });
+    const sent = [];
+    bot.api.config.use(async (_prev, method, payload) => {
+      sent.push(payload);
+      return { ok: true, result: {} };
+    });
+    return { bot, sent };
+  };
+  // 15:00 UTC = 12:00 en Argentina. Un bot nuevo por día evita la caché
+  const run = async (date) => {
+    const { bot, sent } = make();
+    await bot.runDaily(new Date(date));
+    return sent.length;
+  };
+
+  assert.equal(await run('2026-12-08T10:00:00Z'), 0); // antes de las 9
+  assert.equal(await run('2026-12-08T15:00:00Z'), 0); // $600/u, sobre el límite
+  price = 27000;
+  assert.equal(await run('2026-12-08T18:00:00Z'), 0); // ya se registró hoy
+  assert.equal(await run('2026-12-09T15:00:00Z'), 1);
+  assert.equal(await run('2026-12-10T15:00:00Z'), 0); // mismo precio
+  price = 25000;
+  assert.equal(await run('2026-12-11T15:00:00Z'), 1);
+  assert.equal(history.list('G', '2026-12-11').length, 4);
+  assert.equal(createAlerts(file).lastRun, '2026-12-11');
+});
+
+test('categorías de bebé: filtran ruido y comparan cada 100 ml', () => {
+  assert.equal(findCategory('Repelente para mosquitos').key, 'repelente');
+  assert.equal(findCategory('protector solar niños').key, 'solar');
+  assert.equal(findCategory('toallitas pampers'), undefined);
+  const offers = [
+    'Protector Solar Niños FPS 50+ Avene 200 ml',
+    'Protector Solar Bebés FPS65 120 g',
+    'Protector Solar Adultos FPS 50 200 ml',
+    'Combo Protector Solar Niños + Repelente 200 ml',
+  ].map((title, i) => ({ title, price: 12000, url: String(i) }));
+  const r = rankCategory(offers, findCategory('protector solar'));
+  assert.deepEqual(r.map((o) => o.url), ['0', '1']);
+  assert.equal(r[0].perUnit, 6000);
+  assert.equal(rankFree([{ title: 'Hidrorepelente 20 L', price: 1, url: 'x' }], 'repelente').length, 0);
 });

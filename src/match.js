@@ -24,7 +24,17 @@ export function parseUnits(title) {
   return total ? total * parsePacks(title) : null;
 }
 
-export const isCombo = (title) => /\b(?:combo|promo)\b|\+\s*(?=[a-z])/.test(norm(title));
+// El "+" tiene que estar separado: "FPS 50+" no es un combo
+export const isCombo = (title) => /\b(?:combo|promo)\b|\s\+\s*(?=[a-z])/.test(norm(title));
+
+/** Búsqueda libre: cada palabra tiene que empezar una palabra del título ("repelente" no es "hidrorepelente") */
+export function matchesWords(title, query) {
+  const words = norm(title).split(/[^a-z0-9]+/);
+  return norm(query)
+    .split(/[^a-z0-9]+/)
+    .filter((k) => k && !['de', 'para', 'con', 'el', 'la'].includes(k))
+    .every((k) => words.some((w) => w.startsWith(k.length > 4 ? k.replace(/s$/, '') : k)));
+}
 
 // Un precio de lista que supera 3 veces el precio es un error de carga de la tienda
 const MAX_LIST_RATIO = 3;
@@ -124,7 +134,7 @@ export function parseMeasure(title) {
 export function rankFree(offers, query) {
   const seen = new Set();
   const found = offers
-    .filter((o) => o.price > 0 && matchesKeywords(o.title, query))
+    .filter((o) => o.price > 0 && matchesWords(o.title, query))
     .filter((o) => {
       const k = `${o.url}|${o.title}`;
       return seen.has(k) ? false : seen.add(k);

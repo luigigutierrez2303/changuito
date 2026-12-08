@@ -60,5 +60,5 @@ export function historyMessage(size, entries, day = today()) {
     const label = e.day === day ? 'hoy' : shortDay(e.day);
     return `<code>${label.padEnd(5)}</code>  <b>${ars(e.perUnit)}/u</b> · <a href="${esc(e.url)}">${esc(e.store)}</a>${mark}`;
   });
-  return `📈 <b>Mejor precio por día — talle ${esc(size)}</b>\n\n${rows.join('\n')}\n\n<i>⭐ mínimo de 30 días. Solo se registran los días con búsquedas.</i>`;
+  return `📈 <b>Mejor precio por día — talle ${esc(size)}</b>\n\n${rows.join('\n')}\n\n<i>⭐ mínimo de 30 días. Los días con la PC apagada quedan sin dato.</i>`;
 }

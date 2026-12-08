@@ -17,10 +17,14 @@ Compara Pampers Deluxe / Premium Care en Pañales Online, Bebelli, Carrefour, Ju
 | `/precios G 72` | Talle G, pack de 72 |
 | `/precios XG 0` | Talle XG, cualquier presentación |
 | `/buscar toallitas pampers` | Cualquier producto (compara por unidad, kg o litro) |
+| `/bebe` | Botones: toallitas, protector solar, repelente, óleo, crema y shampoo (sin combos) |
 | `/historial G` | Mejor precio por pañal de cada día |
+| `/alerta G 550` | Avisa en ese chat si el pañal baja a $550 o menos |
+| `/alerta` / `/alerta borrar G` | Ver o quitar alertas |
 
 Debajo de los resultados hay botones para cambiar de talle. Los resultados se guardan 15 minutos.
-El historial queda en `data/history.json` y solo suma los días en que alguien busca.
+El historial queda en `data/history.json` y se completa solo una vez por día desde las 9 h (`HORA_REGISTRO`), si la PC está prendida.
+Las alertas se revisan en ese momento y se repiten solo si el precio sigue bajando o vuelve a bajar.
 Si una tienda falla 3 búsquedas seguidas, el bot avisa a `ADMIN_CHAT_ID` (o al primer chat privado autorizado).
 
 ## Mercado Libre (opcional)
