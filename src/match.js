@@ -96,3 +96,52 @@ export function rank(offers, { keywords, exclude, size, units }) {
     .filter((o) => !units || o.units === units)
     .sort((a, b) => (a.perUnit ?? Infinity) - (b.perUnit ?? Infinity) || a.price - b.price);
 }
+
+/** Medida del envase para comparar productos que no son pañales: kg, litros o unidades */
+export function parseMeasure(title) {
+  const t = norm(title);
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grs?|g|ml|cc|lts?|litros?|l)\b/);
+  if (m) {
+    const n = Number(m[1].replace(',', '.'));
+    const u = m[2];
+    const kind = /^(k|g)/.test(u) ? 'kg' : 'L';
+    const qty = /^(g|gr|grs|ml|cc)$/.test(u) ? n / 1000 : n;
+    // "x 6" junto a una medida es un pack: "Leche 1 L x 6"
+    const pack = t.match(/\bx\s*(\d{1,2})\b(?!\s*(?:[.,]\d|kg|g|gr|ml|cc|l))|\bpack\W*(\d{1,2})\b/);
+    const times = pack ? Number(pack[1] ?? pack[2]) : 1;
+    return qty ? { qty: qty * times, kind } : null;
+  }
+  // Un combo "A + B" mezcla productos distintos: no se puede comparar por unidad
+  if (t.includes('+')) return null;
+  const u = t.match(/\b(\d{1,4})\s*(?:u|ud|uds|un|uni|unid|unidades)\b/) || t.match(/\bx\s*(\d{2,4})\b/);
+  return u ? { qty: Number(u[1]) * parsePacks(title), kind: 'u' } : null;
+}
+
+/**
+ * Búsqueda libre: compara por la medida más común entre los resultados (kg, L o u).
+ * Los que no se pueden comparar van al final, ordenados por precio.
+ */
+export function rankFree(offers, query) {
+  const seen = new Set();
+  const found = offers
+    .filter((o) => o.price > 0 && matchesKeywords(o.title, query))
+    .filter((o) => {
+      const k = `${o.url}|${o.title}`;
+      return seen.has(k) ? false : seen.add(k);
+    })
+    .map((o) => ({ ...o, measure: parseMeasure(o.title) }));
+
+  const count = {};
+  for (const o of found) if (o.measure) count[o.measure.kind] = (count[o.measure.kind] ?? 0) + 1;
+  const kind = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+
+  return found
+    .map(({ measure, ...o }) => ({
+      ...o,
+      listPrice: o.listPrice > o.price * MAX_LIST_RATIO ? null : o.listPrice,
+      perUnit: measure && measure.kind === kind ? o.price / measure.qty : null,
+      unitLabel: kind,
+      combo: isCombo(o.title),
+    }))
+    .sort((a, b) => (a.perUnit ?? Infinity) - (b.perUnit ?? Infinity) || a.price - b.price);
+}

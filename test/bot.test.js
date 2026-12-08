@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createBot } from '../src/bot.js';
+import { createHistory } from '../src/history.js';
+import { createSearcher } from '../src/search.js';
+import { parseMeasure, rankFree } from '../src/match.js';
+
+const tmpHistory = (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'changuito-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return join(dir, 'history.json');
+};
+
+test('parseMeasure y rankFree', () => {
+  assert.deepEqual(parseMeasure('Leche entera 1 L x 6'), { qty: 6, kind: 'L' });
+  assert.deepEqual(parseMeasure('Óleo calcáreo 500ml'), { qty: 0.5, kind: 'L' });
+  assert.deepEqual(parseMeasure('Yerba 1,5 kg'), { qty: 1.5, kind: 'kg' });
+  assert.deepEqual(parseMeasure('Toallitas x 48 unidades'), { qty: 48, kind: 'u' });
+  const r = rankFree(
+    [
+      { title: 'Leche 1 L', price: 2000, url: 'a' },
+      { title: 'Leche 500 ml', price: 800, url: 'b' },
+      { title: 'Leche sin medida', price: 1, url: 'c' },
+    ],
+    'leche',
+  );
+  assert.deepEqual(r.map((o) => o.url), ['b', 'a', 'c']);
+});
+
+test('caché de 15 minutos y aviso a la tercera falla', async () => {
+  let time = 0;
+  let calls = 0;
+  const alerts = [];
+  const search = createSearcher(
+    [
+      { name: 'Ok', search: async () => (calls++, []) },
+      { name: 'Rota', search: async () => { throw new Error('HTTP 500'); } },
+    ],
+    { now: () => time, onBroken: (store) => alerts.push(store) },
+  );
+  await search(['a']);
+  await search(['a']);
+  assert.equal(calls, 1);
+  await search(['a']);
+  await search(['a']);
+  assert.deepEqual(alerts, ['Rota']);
+  time = 16 * 60 * 1000;
+  await search(['a']);
+  assert.equal(calls, 2);
+});
+
+test('historial: guarda el mejor del día y persiste', (t) => {
+  const file = tmpHistory(t);
+  const h = createHistory(file);
+  h.record('G', { perUnit: 600, store: 'A' }, '2026-12-08');
+  h.record('G', { perUnit: 700, store: 'B' }, '2026-12-08');
+  h.record('G', { perUnit: 500, store: 'C' }, '2026-10-01');
+  const list = createHistory(file).list('G', '2026-12-08');
+  assert.deepEqual(list.map((e) => e.store), ['A']);
+});
+
+test('el bot responde comandos y botones (Telegram simulado)', async (t) => {
+  const sources = [
+    {
+      name: 'Tienda',
+      search: async () => [{ store: 'Tienda', title: 'Pampers Deluxe XG x 50 un', price: 30000, url: 'https://x.test/p' }],
+    },
+  ];
+  const bot = createBot({
+    env: { TELEGRAM_TOKEN: '1:test', ALLOWED_CHAT_IDS: '-5' },
+    sources,
+    history: createHistory(tmpHistory(t)),
+    botConfig: { botInfo: { id: 1, is_bot: true, first_name: 'T', username: 'testbot' } },
+  });
+  const sent = [];
+  bot.api.config.use(async (_prev, method, payload) => {
+    sent.push({ method, ...payload });
+    return { ok: true, result: { message_id: 9 } };
+  });
+
+  const chat = { id: -5, type: 'group', title: 'g' };
+  const from = { id: 2, is_bot: false, first_name: 'U' };
+  let id = 0;
+  const command = (text) =>
+    bot.handleUpdate({
+      update_id: ++id,
+      message: { message_id: id, date: 0, chat, from, text, entities: [{ type: 'bot_command', offset: 0, length: text.split(' ')[0].length }] },
+    });
+
+  await bot.handleUpdate({
+    update_id: ++id,
+    callback_query: { id: '1', from, chat_instance: '1', data: 'talle:XG', message: { message_id: 1, date: 1, chat } },
+  });
+  const edit = sent.find((s) => s.method === 'editMessageText');
+  assert.match(edit.text, /talle XG[\s\S]*🥇[\s\S]*Tienda/);
+  assert.ok(edit.reply_markup.inline_keyboard.flat().some((b) => b.text === '✅ XG'));
+
+  await command('/historial xg');
+  assert.match(sent.at(-1).text, /hoy[\s\S]*\/u/);
+  await command('/buscar pampers');
+  assert.match(sent.at(-1).text, /Pampers Deluxe/);
+});

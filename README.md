@@ -1,6 +1,6 @@
 # Changuito 🛒
 
-Compara Pampers Deluxe / Premium Care en Pañales Online, Bebelli, Carrefour, Jumbo, Disco, Vea, Día, Farmacity y Mercado Libre, ordenado por **precio por unidad**.
+Compara Pampers Deluxe / Premium Care en Pañales Online, Bebelli, Carrefour, Jumbo, Disco, Vea, Día, Farmacity, ChangoMás, Farmaplus, Farmaonline y Mercado Libre, ordenado por **precio por unidad**.
 
 ## Setup
 
@@ -16,6 +16,12 @@ Compara Pampers Deluxe / Premium Care en Pañales Online, Bebelli, Carrefour, Ju
 | `/precios` | Busca con los defaults del `.env` |
 | `/precios G 72` | Talle G, pack de 72 |
 | `/precios XG 0` | Talle XG, cualquier presentación |
+| `/buscar toallitas pampers` | Cualquier producto (compara por unidad, kg o litro) |
+| `/historial G` | Mejor precio por pañal de cada día |
+
+Debajo de los resultados hay botones para cambiar de talle. Los resultados se guardan 15 minutos.
+El historial queda en `data/history.json` y solo suma los días en que alguien busca.
+Si una tienda falla 3 búsquedas seguidas, el bot avisa a `ADMIN_CHAT_ID` (o al primer chat privado autorizado).
 
 ## Mercado Libre (opcional)
 

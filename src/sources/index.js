@@ -15,6 +15,9 @@ const STORES = [
   vtexSource({ name: 'Vea', baseUrl: 'https://www.vea.com.ar' }),
   vtexSource({ name: 'Día', baseUrl: 'https://diaonline.supermercadosdia.com.ar' }),
   vtexSource({ name: 'Farmacity', baseUrl: 'https://www.farmacity.com' }),
+  vtexSource({ name: 'ChangoMás', baseUrl: 'https://www.masonline.com.ar' }),
+  vtexSource({ name: 'Farmaplus', baseUrl: 'https://www.farmaplus.com.ar' }),
+  vtexSource({ name: 'Farmaonline', baseUrl: 'https://www.farmaonline.com' }),
 ];
 
 export function buildSources(env) {
